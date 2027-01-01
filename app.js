@@ -1,4 +1,7 @@
 const API='https://api.tcgdex.net/v2/en';
+// McDonald's 2026 (M26): not in the price database yet
+const M26='Decidueye,Chandelure,Palafin,Pikachu,Mimikyu,Lucario,Hawlucha,Tyranitar,Absol,Zoroark,Metagross,Jirachi,Eevee,Snorlax,Wooloo'
+  .split(',').map((name,i)=>({id:'m26-'+(i+1),localId:String(i+1).padStart(3,'0'),name,hp:name==='Lucario'?130:null}));
 const $=s=>document.querySelector(s), out=$('#out'), msg=t=>$('#msg').textContent=t;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=()=>{try{return JSON.parse(localStorage.mine)||[]}catch{return[]}};
@@ -15,13 +18,14 @@ function list(cards,title){
 }
 async function search(name){
   msg('Searching…');
-  try{const r=await get('/cards?name='+encodeURIComponent(name.trim()));list(r,'Tap the card that matches yours.'+(r.length>150?' Showing the first 150.':''))}
+  try{const r=await get('/cards?name='+encodeURIComponent(name.trim()));list([...M26.filter(c=>c.name.toLowerCase().includes(name.trim().toLowerCase())),...r],'Tap the card that matches yours.'+(r.length>150?' Showing the first 150.':''))}
   catch{msg('Could not look that up. Check the internet connection.')}
 }
 const rows=a=>'<table>'+a.filter(r=>r[1]!=null&&r[1]!=='').map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('')+'</table>';
 const money=(n,s='$')=>typeof n==='number'?s+n.toFixed(2):null;
 
 async function show(id){
+  const extra=M26.find(c=>c.id===id);if(extra)return showExtra(extra);
   msg('Loading…');
   let c;try{c=await get('/cards/'+encodeURIComponent(id))}catch{return msg('Could not load that card. Check the internet.')}
   let set={};try{set=await get('/sets/'+encodeURIComponent(c.set.id))}catch{}
@@ -54,25 +58,23 @@ async function show(id){
    <button data-u="${esc(eb)}">eBay: listed now</button>
    <button data-u="https://www.psacard.com/pop">PSA graded population report</button></div>
   <button id="add">⭐ Save to My Cards</button>`;
-  out.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{
-    const x=6+Math.floor(Math.random()*6),y=12+Math.floor(Math.random()*8);
-    if(Number(prompt(`Grown-ups only: what is ${x} × ${y}?`))===x*y)location.href=b.dataset.u;});
-  let raw=null, picked=kinds.length===1; const boxes=[...out.querySelectorAll('.chk input')];
-  const judge=()=>{const clean=boxes.every(b=>b.checked);
-    $('#verdict').innerHTML='<b>'+(kinds.length&&!picked?'👆 First pick which kind you have, up top.':raw===null?'❓ No price found. Ask a grown-up to check sold listings.':
-      raw>500?'🌟 Big card! Show a grown-up. It needs a higher priced grading level.':
-      !clean?(raw>=40?'🤔 Show a grown-up first. Flaws lower the grade a lot.':'❌ Probably not. Keep it safe in a sleeve.'):
-      raw>=40?'✅ Maybe yes! Show a grown-up.':
-      raw>=20?'🤔 Only if a perfect one sells for much more. Check sold listings.':
-      '❌ Probably not. Grading would likely cost more than it adds.')+'</b>'};
-  boxes.forEach(b=>b.onchange=judge);
-  const pick=i=>{const p=kinds[i][1];picked=true;raw=typeof p.marketPrice==='number'?p.marketPrice:null;
-    $('#price').innerHTML=`<div class="big">${money(p.marketPrice)||'—'}</div>`+rows([['Low',money(p.lowPrice)],['Middle',money(p.midPrice)],['High',money(p.highPrice)]]);judge()};
-  out.querySelectorAll('[name=kind]').forEach(r=>r.onchange=()=>pick(+r.value));
-  if(picked)pick(0);else judge();
+  grownUps();
   $('#add').onclick=()=>{const m=load().filter(x=>x.id!==c.id);m.push({id:c.id,name:c.name,image:c.image});save(m);msg('Saved!');$('#add').textContent='Saved ⭐'};
   scrollTo(0,0);
 }
+
+function showExtra(c){
+  msg('');
+  const holo=[2,3,4,5,6,8,12].includes(Number(c.localId));
+  const eb='https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(`${c.name} ${c.localId}/015 McDonald's 2026 pokemon`);
+  out.innerHTML=`<div class="box"><h2>${esc(c.name)}</h2>`+rows([['Set',"McDonald's 2026 (M26)"],['Number',c.localId+' / 015'],['HP',c.hp],['Type of card',holo?'Confetti holo (sparkly)':'Regular (not shiny)']])+
+   `<p>This set is too new for the app's price list. A grown-up can check what it really sold for.</p></div>
+   <div class="box"><h3>Grown-up links</h3><button data-u="${esc(eb+'&LH_Sold=1&LH_Complete=1')}">eBay: sold prices</button><button data-u="${esc(eb)}">eBay: listed now</button></div>`;
+  grownUps();scrollTo(0,0);
+}
+function grownUps(){out.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{
+  const x=6+Math.floor(Math.random()*6),y=12+Math.floor(Math.random()*8);
+  if(Number(prompt(`Grown-ups only: what is ${x} × ${y}?`))===x*y)location.href=b.dataset.u;});}
 
 // ---- scanner ----
 let stream, catalog;
@@ -96,21 +98,27 @@ function trim(src){
   const W=300,H=Math.round(300*src.height/src.width),k=document.createElement('canvas');k.width=W;k.height=H;
   const x=k.getContext('2d');x.drawImage(src,0,0,W,H);const d=x.getImageData(0,0,W,H).data;
   const at=(i,j)=>{const p=(j*W+i)*4;return[d[p],d[p+1],d[p+2]]};
-  const bg=[0,1,2].map(c=>[at(1,1),at(W-2,1),at(1,H-2),at(W-2,H-2)].map(p=>p[c]).sort((a,b)=>a-b)[1]);
-  const off=p=>Math.abs(p[0]-bg[0])+Math.abs(p[1]-bg[1])+Math.abs(p[2]-bg[2])>60;
-  const cols=[],rws=[];
-  for(let i=0;i<W;i++){let n=0;for(let j=0;j<H;j++)n+=off(at(i,j));if(n>H*.5)cols.push(i)}
-  for(let j=0;j<H;j++){let n=0;for(let i=0;i<W;i++)n+=off(at(i,j));if(n>W*.5)rws.push(j)}
-  if(!cols.length||!rws.length)return src;
-  const l=cols[0],t=rws[0],w=cols.at(-1)-l+1,h=rws.at(-1)-t+1;
-  if(w<W*.5||Math.abs(w/h-63/88)>.07)return src;
+  // background = typical colour all the way around the edge of the photo
+  const edge=[];for(let i=2;i<W-2;i+=3)edge.push(at(i,3),at(i,H-4));for(let j=2;j<H-2;j+=3)edge.push(at(3,j),at(W-4,j));
+  const bg=[0,1,2].map(c=>edge.map(p=>p[c]).sort((a,b)=>a-b)[edge.length>>1]);
+  const off=(i,j)=>{const p=at(i,j);return Math.abs(p[0]-bg[0])+Math.abs(p[1]-bg[1])+Math.abs(p[2]-bg[2])>75};
+  // longest unbroken run of lines that are mostly not background
+  const run=(n,m,f)=>{let best=[0,0],s=-1;for(let i=0;i<=n;i++){let c=0;if(i<n)for(let j=0;j<m;j++)c+=f(i,j);
+    if(c>m*.35){if(s<0)s=i}else{if(s>=0&&i-s>best[1])best=[s,i-s];s=-1}}return best};
+  const [l,w]=run(W,H,off),[t,h]=run(H,W,(j,i)=>off(i,j));
+  if(w<W*.35||w>W*.9||!h||Math.abs(w/h-63/88)>.08)return src;
   const s=src.width/W,o=document.createElement('canvas');o.width=w*s;o.height=h*s;
   o.getContext('2d').drawImage(src,l*s,t*s,w*s,h*s,0,0,o.width,o.height);return o;
 }
-function crop(src,l,t,w,h){
-  const k=document.createElement('canvas');k.width=1200;k.height=Math.round(1200*(src.height*h)/(src.width*w));
-  const x=k.getContext('2d');x.filter='grayscale(1) contrast(1.6)';
-  x.drawImage(src,src.width*l,src.height*t,src.width*w,src.height*h,0,0,k.width,k.height);return k;
+// cut out one area and stretch its brightness so dim photos still read
+function crop(src,l,t,w,h,width=1000){
+  const k=document.createElement('canvas');k.width=width;k.height=Math.round(width*(src.height*h)/(src.width*w));
+  const x=k.getContext('2d');x.drawImage(src,src.width*l,src.height*t,src.width*w,src.height*h,0,0,k.width,k.height);
+  const img=x.getImageData(0,0,k.width,k.height),d=img.data,hist=new Array(256).fill(0),g=new Uint8Array(d.length/4);
+  for(let i=0;i<g.length;i++){g[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];hist[g[i]]++}
+  let lo=0,hi=255,n=0;while((n+=hist[lo])<g.length*.02)lo++;n=0;while((n+=hist[hi])<g.length*.02)hi--;
+  for(let i=0;i<g.length;i++)d[i*4]=d[i*4+1]=d[i*4+2]=Math.max(0,Math.min(255,(g[i]-lo)*255/Math.max(1,hi-lo)));
+  x.putImageData(img,0,0);return k;
 }
 // share of letter pairs two words have in common, so small reading mistakes still match
 function alike(a,b){
@@ -123,24 +131,25 @@ async function scan(photo){
   const src=trim(photo);
   out.innerHTML='';msg('Reading your card… first time takes longer.');
   try{
-    await tesseract();const w=await Tesseract.createWorker('eng');await w.setParameters({tessedit_pageseg_mode:'11'});
-    const read=async(...r)=>(await w.recognize(crop(src,...r))).data.text;
-    const top=await read(0,0,.8,.17), corner=await read(.55,0,.45,.14), low=await read(0,.83,.5,.17)+' '+await read(.5,.83,.5,.17);
+    await tesseract();const w=await Tesseract.createWorker('eng');
+    const read=async(mode,...r)=>{await w.setParameters({tessedit_pageseg_mode:mode});return(await w.recognize(crop(src,...r))).data.text};
+    const top=await read('7',0,0,.85,.12)+' '+await read('11',.12,.02,.6,.09), corner=await read('11',.68,.02,.22,.085);
+    const low=await read('6',.08,.93,.25,.05)+' '+await read('11',.55,.92,.45,.055);
     await w.terminate();
     const n=low.match(/(\d{1,3})\s*\/\s*(\d{2,3})/);
     const words=(top.match(/[A-Za-z'.-]{3,}/g)||[]).filter(x=>!/^(basic|stage|evolves|from|trainer|item|energy|supporter)$/i.test(x));
     catalog??=await get('/cards');
     const sets=n?new Set((await get('/sets')).filter(s=>s.cardCount?.official===Number(n[2])).map(s=>s.id)):new Set();
-    const found=catalog.map(c=>{
+    const found=[...M26,...catalog].map(c=>{
       const name=Math.max(0,...words.map(x=>alike(x,c.name.split(' ')[0])));
-      const num=n&&Number(c.localId)===Number(n[1]), set=num&&sets.has(c.id.slice(0,c.id.lastIndexOf('-')));
+      const num=n&&Number(c.localId)===Number(n[1]), set=num&&(c.id.startsWith('m26-')?Number(n[2])===15:sets.has(c.id.slice(0,c.id.lastIndexOf('-'))));
       return {c,score:(name>=.55?name*2:0)+(set?2.5:num&&name>=.55?1:0)};
     }).filter(x=>x.score>=1.1).sort((a,b)=>b.score-a.score);
     const hp=Number((corner.match(/HP\s*(\d{2,3})/i)||corner.match(/(\d{2,3})\s*HP/i)||corner.match(/\b([1-3]?\d0)\b/))?.[1]);
     if(found.length){
-      let best=found.slice(0,30);
-      if(hp){await Promise.all(best.map(async x=>{try{if((await get('/cards/'+encodeURIComponent(x.c.id))).hp===hp)x.score+=1.5}catch{}}));best.sort((a,b)=>b.score-a.score)}
-      return list(best.map(x=>x.c),'Closest matches first. Tap yours, then pick holo or not.');
+      let best=found.slice(0,90);
+      if(hp){await Promise.all(best.map(async x=>{try{const d=x.c.id.startsWith('m26-')?x.c:await get('/cards/'+encodeURIComponent(x.c.id));if(d.hp===hp)x.score+=1.5}catch{}}));best.sort((a,b)=>b.score-a.score)}
+      return list(best.slice(0,30).map(x=>x.c),'Closest matches first. Tap yours, then pick holo or not.');
     }
     msg("I couldn't read it. Fill the frame, avoid glare, or type the name.");
   }catch{msg('Scanning did not work. Check the internet, or type the name.')}
