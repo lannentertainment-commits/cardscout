@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Card Scout</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#14213d">
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.4 system-ui,sans-serif;background:#14213d;color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 14px 40px}
+main{max-width:520px;margin:auto}h1{margin:4px 0 12px}
+button,input,.btn{font:inherit;border:0;border-radius:12px;padding:14px;width:100%;margin:5px 0}
+button,.btn{background:#fca311;color:#000;font-weight:700;display:block;text-align:center}
+button.alt{background:#e5e5e5}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.tile{background:#ffffff18;color:#fff;padding:6px;font-size:12px;font-weight:400;margin:0}
+.tile img{width:100%;border-radius:6px}
+.box{background:#fff;color:#111;border-radius:14px;padding:14px;margin:10px 0}
+.big{font-size:32px;font-weight:800}small{color:#777}img.card{width:75%;display:block;margin:auto;border-radius:12px}
+table{width:100%;border-collapse:collapse}td{padding:5px 0;border-bottom:1px solid #eee;vertical-align:top}td+td{text-align:right}
+.chk{display:block;padding:8px 0}.chk input{width:22px;height:22px;margin:0 8px 0 0;vertical-align:middle}
+</style></head><body><main>
+<h1>Card Scout</h1>
+<label class="btn" for="photo">📷 Scan a card</label><input id="photo" type="file" accept="image/*" capture="environment" hidden>
+<form id="f"><input id="q" placeholder="Pokémon name (ex: Charizard)" autocomplete="off"><button>Search</button></form>
+<button class="alt" id="mine">⭐ My Cards</button>
+<p id="msg" role="status"></p><div id="out"></div>
+</main><script src="app.js"></script></body></html>
